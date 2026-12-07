@@ -1,0 +1,121 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0c">
+<title>Camera Detection System</title><style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#08080a;color:#f2f5f8;font-family:system-ui,-apple-system,Roboto,sans-serif;overflow:hidden}
+#cv{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+#hud{position:fixed;top:0;left:0;right:0;padding:10px 10px 22px;display:flex;gap:8px;align-items:center;z-index:12;background:linear-gradient(180deg,rgba(0,0,0,.85),rgba(0,0,0,0))}
+#brand{background:#e11d2e;color:#fff;font-weight:800;font-size:10px;letter-spacing:.08em;padding:7px 11px;border-radius:99px;display:flex;align-items:center;gap:6px}
+#brand i{width:6px;height:6px;border-radius:99px;background:#fff;display:inline-block}
+.pill{background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);padding:5px 9px;border-radius:99px;white-space:nowrap;font-size:10px;letter-spacing:.03em;color:#dfe7ef}
+#live{color:#fff;font-weight:700;border-color:#e11d2e;background:rgba(225,29,46,.16)}
+#live b{color:#ff5a66}
+#hud select{margin-left:auto;background:#12151b;color:#e9eef5;border:1px solid #2a3340;border-radius:8px;padding:4px 6px;font-size:11px}
+#banner{position:fixed;top:52px;left:8px;right:8px;background:linear-gradient(180deg,#e11d2e,#9f0f1c);color:#fff;padding:12px 14px;border-radius:14px;font-weight:800;font-size:15px;text-align:center;display:none;z-index:16;box-shadow:0 14px 40px rgba(225,29,46,.35);letter-spacing:.02em}
+#banner.on{display:block}
+#alarm{position:fixed;inset:0;pointer-events:none;box-shadow:inset 0 0 0 5px #e11d2e;opacity:0;transition:opacity .2s;z-index:15}
+#alarm.on{opacity:1;animation:pl .9s infinite}
+@keyframes pl{0%,100%{box-shadow:inset 0 0 0 5px #e11d2e}50%{box-shadow:inset 0 0 0 13px rgba(225,29,46,.4)}}
+#diag{position:fixed;left:8px;right:8px;bottom:8px;z-index:13;background:rgba(10,12,16,.9);border:1px solid #1e2733;border-radius:14px;padding:9px 11px;font-size:11px;line-height:1.55}
+.drow{display:flex;align-items:center;gap:7px}
+.drow b{width:62px;color:#7f8fa3;font-weight:600;font-size:9px;letter-spacing:.06em}
+.dot{width:8px;height:8px;border-radius:99px;background:#39424f;flex:0 0 auto}
+.ok{background:#22c55e}.bad{background:#ef4444}.wait{background:#f59e0b}
+#err{position:fixed;left:8px;right:8px;top:52px;z-index:14;background:#7f1d1d;color:#fff;border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.5;display:none}
+#start{position:fixed;inset:0;display:flex;flex-direction:column;gap:16px;align-items:center;justify-content:center;background:radial-gradient(120% 80% at 50% 0%,#1a0709 0%,#08080a 60%);padding:24px;text-align:center;z-index:20}
+#start h1{font-size:23px;margin:0;font-weight:800;line-height:1.15}
+#start h1 span{color:#ff2d3f}
+#start p{margin:0;color:#94a3b5;font-size:12.5px;max-width:420px;line-height:1.6}
+#go{background:#e11d2e;color:#fff;border:0;border-radius:14px;padding:17px 34px;font-size:16px;font-weight:800;letter-spacing:.02em;box-shadow:0 10px 34px rgba(225,29,46,.4)}
+#go:disabled{opacity:.55}
+</style></head><body>
+<canvas id="cv"></canvas>
+<div id="hud"><span id="brand"><i></i>CAMERA DETECTION</span><span class="pill" id="live"><b>●</b> LIVE</span>
+<span class="pill" id="st">Pret</span><span class="pill" id="sp">-</span><select id="lang"><option value="fr">FR</option><option value="en">EN</option><option value="ru">RU</option></select></div>
+<div id="err"></div><div id="alarm"></div><div id="banner"></div>
+<div id="diag"><div class="drow"><span class="dot" id="dc"></span><b>CAMERA</b><span id="tc">-</span></div>
+<div class="drow"><span class="dot" id="de"></span><b>MOTEUR</b><span id="te">-</span></div>
+<div class="drow"><span class="dot" id="dm"></span><b>MODELE</b><span id="tm">-</span></div>
+<div class="drow"><span class="dot" id="da"></span><b>ANALYSE</b><span id="ta">-</span></div></div>
+<div id="start"><h1>Detect Threats<br><span>Before They Escalate</span></h1>
+<p id="t2">Detection d armes et de couteaux sur cet appareil. Aucune image n est envoyee sur internet.</p>
+<button id="go">Demarrer la camera</button><p id="msg"></p></div>
+<video id="vid" playsinline muted autoplay style="position:fixed;left:-4px;top:-4px;width:2px;height:2px;opacity:0.01;pointer-events:none"></video>
+<script>
+var T={fr:{arm:"ARME DETECTEE",knife:"COUTEAU",gun:"ARME A FEU",start:"Demarrer la camera",run:"Surveillance",err:"Erreur",noCam:"Camera refusee."},
+en:{arm:"WEAPON DETECTED",knife:"KNIFE",gun:"FIREARM",start:"Start camera",run:"Monitoring",err:"Error",noCam:"Camera denied."},
+ru:{arm:"ORUZHIE",knife:"NOZH",gun:"OGNESTRELNOE",start:"Kamera",run:"Nablyudenie",err:"Oshibka",noCam:"Net dostupa k kamere."}};
+var LG="fr",MODEL="https://huggingface.co/cosmocot777/compreface-models/resolve/main/detectors/weapon_yolov8.onnx",SZ=640;
+var VERS=["https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.3/dist/ort.min.js","https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/ort.min.js","https://unpkg.com/onnxruntime-web@1.17.3/dist/ort.min.js"];
+var W="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.17.3/dist/";
+var lastBox=[],session=null,vid=null,cv=null,ctx=null,off=null,octx=null,running=false,busy=false,lastT=0,alarmUntil=0,lastRes=null;
+function $(i){return document.getElementById(i)}
+function Tr(k){return (T[LG]&&T[LG][k])||T.fr[k]}
+function dot(id,cls){$(id).className="dot "+(cls||"")}
+function fail(msg){var e=$("err");e.style.display="block";e.textContent=msg;}
+function okErr(){$("err").style.display="none"}
+function loadJs(src){return new Promise(function(res,rej){var s=document.createElement("script");s.src=src;s.async=true;s.onload=function(){res()};s.onerror=function(){rej(new Error("bloc réseau"))};document.head.appendChild(s)})}
+function fetchModel(url,prog){return new Promise(function(res,rej){try{var x=new XMLHttpRequest();x.open("GET",url,true);x.responseType="arraybuffer";
+ x.onprogress=function(e){if(e.lengthComputable)prog(e.loaded/e.total,e.loaded)};
+ x.onload=function(){if(x.status>=200&&x.status<300){res(new Uint8Array(x.response))}else{rej(new Error("HTTP "+x.status))}};
+ x.onerror=function(){rej(new Error("telechargement impossible"))};x.ontimeout=function(){rej(new Error("delai depasse"))};
+ x.timeout=180000;x.send()}catch(e){rej(e)}})}
+function beep(){try{var a=new (window.AudioContext||window.webkitAudioContext)();var o=a.createOscillator(),g=a.createGain();o.type="square";o.frequency.value=880;g.gain.value=.12;o.connect(g);g.connect(a.destination);o.start();setTimeout(function(){o.frequency.value=640},230);setTimeout(function(){o.stop();a.close()},500)}catch(e){}}
+async function start(){var go=$("go");go.disabled=true;go.textContent="...";okErr();$("diag").style.display="block";
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){fail("Ce navigateur ne donne pas acces a la camera. Utilisez Chrome.");go.disabled=false;go.textContent=Tr("start");return}
+ try{var st=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"},width:{ideal:960},height:{ideal:540}}})}
+ catch(e){dot("dc","bad");$("tc").textContent=e.name||"refus";fail(Tr("noCam")+" ("+(e.name||"?")+"). Touchez la cadenne dans la barre, autorisez la camera, rechargez.");go.disabled=false;go.textContent=Tr("start");return}
+ vid=$("vid");vid.srcObject=st;try{await vid.play()}catch(e){}
+ cv=$("cv");ctx=cv.getContext("2d");off=document.createElement("canvas");off.width=SZ;off.height=SZ;octx=off.getContext("2d",{willReadFrequently:true});
+ dot("dc","ok");$("tc").textContent=(vid.videoWidth||0)+"x"+(vid.videoHeight||0);
+ var loaded=false;
+ for(var v=0;v<VERS.length&&!loaded;v++){
+  dot("de","wait");$("te").textContent="chargement...";
+  try{window.ort=undefined;await loadJs(VERS[v])}catch(e){$("te").textContent="source "+(v+1)+" bloquee";continue}
+  if(!window.ort){$("te").textContent="moteur absent";continue}
+  try{ort.env.wasm.numThreads=1;ort.env.wasm.wasmPaths=VERS[v].replace("ort.min.js","");}catch(e){}
+  dot("de","ok");$("te").textContent="v"+(v===1?"1.20.1":"1.17.3");loaded=true;
+ }
+ if(!loaded){fail("Le moteur de detection n’a pas pu etre charge. Verifiez la connexion internet puis reessayez.");dot("de","bad");go.disabled=false;go.textContent=Tr("start");return}
+ var buf=null;
+ dot("dm","wait");$("tm").textContent="telechargement 0%";
+ try{buf=await fetchModel(MODEL,function(f,bytes){$("tm").textContent="telechargement "+Math.round(f*100)+"% ("+(bytes/1048576).toFixed(1)+" Mo)"})}
+ catch(e){dot("dm","bad");$("tm").textContent="echec";fail("Modele non telecharge : "+e.message+". Le reseau bloque peut-etre le fichier de 12 Mo.");go.disabled=false;go.textContent=Tr("start");return}
+ dot("dm","ok");$("tm").textContent=(buf.length/1048576).toFixed(1)+" Mo recus";
+ var made=false,tries=["wasm","webgpu"];
+ for(var p2=0;p2<tries.length&&!made;p2++){try{session=await ort.InferenceSession.create(buf,{executionProviders:[tries[p2]],graphOptimizationLevel:"all"});made=true}catch(e){$("dm").className="dot bad";}}
+ if(!made){fail("Le modele ne demarre pas sur ce telephone (moteur incompatible).");go.disabled=false;go.textContent=Tr("start");return}
+ $("start").style.display="none";running=true;$("st").textContent=Tr("run");go.disabled=false;loop();}
+$("go").onclick=start;
+$("lang").onchange=function(){LG=this.value;$("go").textContent=Tr("start")};
+function lb(){var vw=vid.videoWidth;if(!vw)return 1;,vh=vid.videoHeight||480,s=Math.min(SZ/vw,SZ/vh),dw=Math.round(vw*s),dh=Math.round(vh*s),dx=Math.round((SZ-dw)/2),dy=Math.round((SZ-dh)/2);
+ octx.fillStyle="#181818";octx.fillRect(0,0,SZ,SZ);octx.drawImage(vid,dx,dy,dw,dh);return s}
+async function detect(){var s=lb();if(s===1)return null;im=octx.getImageData(0,0,SZ,SZ).data,n=SZ*SZ,f=new Float32Array(3*n);
+ for(var i=0;i<n;i++){f[i]=im[i*4]/255;f[n+i]=im[i*4+1]/255;f[2*n+i]=im[i*4+2]/255}
+ var t=new ort.Tensor("float32",f,[1,3,SZ,SZ]),inp={};inp[session.inputNames[0]]=t;
+ var r=await session.run(inp),o=r[session.outputNames[0]],d=o.data,dm=o.dims,C=dm[1],N=dm[2];
+ var mx=0;for(var q=0;q<Math.min(N,400);q++){if(d[q]>mx)mx=d[q]}var norm=mx<=2,bs=[];
+ for(var i2=0;i2<N;i2++){var cx=d[i2],cy=d[N+i2],w=d[2*N+i2],h=d[3*N+i2],sc=0;for(var c=4;c<C;c++){if(d[c*N+i2]>sc)sc=d[c*N+i2]}
+  if(sc<0.35)continue;if(norm){cx*=SZ;cy*=SZ;w*=SZ;h*=SZ}bs.push({x:cx-w/2,y:cy-h/2,w:w,h:h,sc:sc})}
+ bs.sort(function(a,b){return b.sc-a.sc});var kp=[];
+ for(var i3=0;i3<bs.length;i3++){var A=bs[i3],ok=true;for(var j=0;j<kp.length;j++){var B=kp[j],ix=Math.min(A.x+A.w,B.x+B.w)-Math.max(A.x,B.x),iy=Math.min(A.y+A.h,B.y+B.h)-Math.max(A.y,B.y);if(ix<0)ix=0;if(iy<0)iy=0;var it=ix*iy,u=A.w*A.h+B.w*B.h-it;if(u>0&&it/u>.45){ok=false;break}}if(ok)kp.push(A);if(kp.length>=5)break}
+ return kp}
+function draw(boxes){var Wp=cv.clientWidth,Hp=cv.clientHeight,dpr=Math.min(window.devicePixelRatio||1,2);
+ if(cv.width!==Math.round(Wp*dpr)||cv.height!==Math.round(Hp*dpr)){cv.width=Math.round(Wp*dpr);cv.height=Math.round(Hp*dpr)}
+ ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,Wp,Hp);
+ var vw=vid.videoWidth||16,vh=vid.videoHeight||9,s=Math.min(Wp/vw,Hp/vh),dw=vw*s,dh=vh*s,dx=(Wp-dw)/2,dy=(Hp-dh)/2;
+ ctx.drawImage(vid,dx,dy,dw,dh);var k=dw/SZ;
+ for(var i=0;i<boxes.length;i++){var b=boxes[i],x=dx+b.x*k,y=dy+b.y*k,w=b.w*k,h=b.h*k;
+  var nm=(b.w/Math.max(1,b.h)>=1.7)?Tr("knife"):Tr("gun");
+  ctx.strokeStyle="#ff2d2d";ctx.lineWidth=3;ctx.shadowColor="rgba(255,45,45,.8)";ctx.shadowBlur=12;ctx.strokeRect(x,y,w,h);ctx.shadowBlur=0;
+  ctx.font="bold 13px system-ui";var tw=ctx.measureText(nm).width+12,ty=Math.max(dy+2,y-22);
+  ctx.fillStyle="#ffd21e";ctx.fillRect(x,ty,tw,20);ctx.fillStyle="#111";ctx.fillText(nm,x+6,ty+15)}
+ if(boxes.length){var was=alarmUntil>Date.now();alarmUntil=Date.now()+60000;if(!was)beep()}
+ var on=alarmUntil>Date.now();$("alarm").className=on?"on":"";var bn=$("banner");bn.className=on?"on":"";
+ if(on)bn.textContent=Tr("arm")+" - "+Math.ceil((alarmUntil-Date.now())/1000)+" s"}
+function loop(){if(!running)return;var now=performance.now();
+ if(vid&&vid.videoWidth)draw(lastBox||[]);
+ if(!busy&&now-lastT>600){busy=true;var t0=performance.now();detect().then(function(b){if(b===null){busy=false;return}lastT=performance.now();$("sp").textContent=Math.round(performance.now()-t0)+" ms";$("sf").textContent=(1000/Math.max(1,lastT)).toFixed(1)+"/s";dot("da","ok");$("ta").textContent="ok";busy=false;lastBox=b}).catch(function(e){busy=false;dot("da","bad");$("ta").textContent="erreur";fail("Analyse : "+e.message)})}
+ requestAnimationFrame(loop)}
+</script></body></html>
