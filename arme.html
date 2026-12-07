@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05070c">
+<title>Alerte Arme</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#05070c;color:#e8eef7;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+header{display:flex;align-items:center;gap:8px;padding:8px 12px;background:#0e1626;border-bottom:1px solid #1c2740}
+header h1{font-size:14px;margin:0;font-weight:600;flex:1}
+select{padding:6px;border-radius:7px;border:1px solid #24314c;background:#141f33;color:#e8eef7;font-size:11.5px}
+#stage{position:relative;flex:1;min-height:0;background:#05070c}
+#view{width:100%;height:100%;display:block;background:#05070c}
+#video{position:absolute;width:1px;height:1px;opacity:.01;left:0;top:0}
+#pill{position:absolute;top:10px;left:10px;padding:4px 10px;border-radius:20px;font-size:10.5px;font-weight:700;letter-spacing:.08em;background:#153a2a;color:#43e08a;border:1px solid #2b6b4d}
+#pill.red{background:#3d1119;color:#ff5468;border-color:#7a2233}
+#banner{position:absolute;top:10px;left:50%;transform:translateX(-50%);padding:4px 12px;border-radius:7px;font-size:11.5px;font-weight:700;background:rgba(8,14,26,.8);color:#9fb2cc;display:none;white-space:nowrap}
+#banner.on{display:block;background:#d7263d;color:#fff}
+#conf{position:absolute;bottom:10px;left:10px;background:rgba(8,14,26,.85);border:1px solid #1e2a42;border-radius:10px;padding:8px 10px;min-width:140px}
+#conf .k{font-size:9.5px;letter-spacing:.08em;color:#7f93b0;text-transform:uppercase}
+#conf .v{font-size:22px;font-weight:700;color:#43e08a;line-height:1.1}
+#conf .v.red{color:#ff5468}
+#conf .s{font-size:10.5px;color:#8fa3c0}
+#msg{position:absolute;inset:0;display:none;align-items:center;justify-content:center;text-align:center;padding:26px;font-size:13px;color:#8fa3c0;background:#05070c;z-index:3;line-height:1.5}
+#msg.on{display:flex}
+#msg b{color:#e8eef7}
+.controls{display:grid;grid-template-columns:2fr 1fr 1fr;gap:7px;padding:9px 12px;background:#0e1626}
+button{border:0;border-radius:9px;padding:12px 6px;font-size:13px;font-weight:600;background:#16202f;color:#e8eef7;border:1px solid #24314c}
+button.primary{background:#d7263d;border-color:#d7263d;color:#fff}
+.info{display:flex;gap:8px;padding:5px 12px;background:#05070c;font-size:10.5px;color:#7f93b0}
+footer{text-align:center;font-size:10.5px;color:#516378;padding:4px 0 8px;background:#05070c}
+.sheet{position:fixed;inset:0;background:rgba(4,8,14,.78);display:none;align-items:flex-end;z-index:30}
+.sheet.open{display:flex}
+.sheet .inner{width:100%;max-height:90vh;overflow:auto;background:#0f1829;border-radius:16px 16px 0 0;border-top:1px solid #24314c}
+.sheet header{background:#0b1320}
+.sheet .body{padding:14px}
+.sheet label{display:block;font-size:11.5px;color:#8fa3c0;margin:12px 0 6px}
+.sheet input{width:100%;padding:11px;border-radius:9px;border:1px solid #24314c;background:#080f1b;color:#e8eef7;font-size:13px}
+.hint{font-size:11.5px;color:#8fa3c0;line-height:1.55;margin-top:10px}
+.hint a{color:#6ea8ff}
+.steps{font-size:12px;color:#c8d6e8;line-height:1.7;margin:8px 0 0;padding-left:18px}
+</style>
+</head>
+<body>
+<header>
+  <h1>Alerte Arme</h1>
+  <select id="lang"><option value="fr">FR</option><option value="en">EN</option><option value="ru">RU</option></select>
+</header>
+
+<div id="stage">
+  <canvas id="view"></canvas>
+  <video id="video" muted playsinline autoplay></video>
+  <div id="msg"></div>
+  <div id="pill">MONITORING</div>
+  <div id="banner"></div>
+  <div id="conf">
+    <div class="k" id="kConf">CONFIANCE</div>
+    <div class="v" id="vConf">--</div>
+    <div class="s" id="sConf">aucune arme</div>
+  </div>
+</div>
+
+<div class="controls">
+  <button id="btnStart" class="primary">Démarrer</button>
+  <button id="btnKey">Clé</button>
+  <button id="btnSet">Réglages</button>
+</div>
+<div class="info"><span id="state">Prêt</span><span style="flex:1"></span><span id="fps">--</span></div>
+<footer>Edit by Idrissdev@2027</footer>
+
+<div class="sheet" id="keySheet">
+  <div class="inner">
+    <header><h1>Clé Roboflow</h1><button id="btnKeyClose">Fermer</button></header>
+    <div class="body">
+      <p class="hint">Le modèle tourne sur un serveur, pas sur le téléphone. Il faut une clé gratuite :</p>
+      <ol class="steps">
+        <li>Ouvrez <a href="https://app.roboflow.com" target="_blank" rel="noopener">app.roboflow.com</a> et créez un compte gratuit.</li>
+        <li>Menu de votre espace, puis <b>Settings</b> → <b>Roboflow API</b>.</li>
+        <li>Copiez la <b>Private API Key</b> et collez-la ici.</li>
+      </ol>
+      <label>Clé</label>
+      <input id="key" type="text" autocomplete="off" spellcheck="false" placeholder="ex. AbCd1234...">
+      <div class="row"><button id="btnKeySave" class="primary" style="width:100%;margin-top:12px">Enregistrer</button></div>
+      <p class="hint">La clé reste sur cet appareil (stockage local) et n'est envoyée qu'à Roboflow.</p>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="setSheet">
+  <div class="inner">
+    <header><h1>Réglages</h1><button id="btnSetClose">Fermer</button></header>
+    <div class="body">
+      <label>Seuil de confiance (%)</label>
+      <input id="thr" type="text" inputmode="numeric" value="45">
+      <label>Maintien de l'alerte (secondes)</label>
+      <input id="hold" type="text" inputmode="numeric" value="60">
+      <p class="hint">Une image est analysée toutes les 1,2 seconde pour préserver le quota gratuit. Le modèle : RF-DETR armes et couteaux (précision annoncée 94 %).</p>
+    </div>
+  </div>
+</div>
+
+<script>
+const I18N={
+ fr:{start:"Démarrer",stop:"Arrêter",none:"aucune arme",gun:"PISTOLET",knife:"COUTEAU",conf:"CONFIANCE",held:"ALERTE MAINTENUE",alert:"ARME DÉTECTÉE",live:"Surveillance",idle:"Caméra arrêtée",need:"Clé Roboflow manquante — touchez « Clé »",err:"Erreur",nosig:"Caméra non disponible",cam:"Caméra interrompue, reconnexion…",ready:"Prêt",dan:"Analyse…"},
+ en:{start:"Start",stop:"Stop",none:"no weapon",gun:"PISTOL",knife:"KNIFE",conf:"CONFIDENCE",held:"ALERT HELD",alert:"WEAPON DETECTED",live:"Monitoring",idle:"Camera stopped",need:"Roboflow key missing — tap “Key”",err:"Error",nosig:"Camera unavailable",cam:"Camera stopped, reconnecting…",ready:"Ready",dan:"Analysing…"},
+ ru:{start:"Старт",stop:"Стоп",none:"оружия нет",gun:"ПИСТОЛЕТ",knife:"НОЖ",conf:"УВЕРЕННОСТЬ",held:"ТРЕВОГА УДЕРЖИВАЕТСЯ",alert:"ОБНАРУЖЕНО ОРУЖИЕ",live:"Наблюдение",idle:"Камера выключена",need:"Нет ключа Roboflow — нажмите «Ключ»",err:"Ошибка",nosig:"Камера недоступна",cam:"Камера прервана, переподключение…",ready:"Готово",dan:"Анализ…"}
+};
+let lang=localStorage.getItem('aa_lang')||'fr'; if(!I18N[lang]) lang='fr';
+const t=k=>(I18N[lang]&&I18N[lang][k])||I18N.fr[k]||k;
+const $=s=>document.querySelector(s);
+const video=$('#video'), view=$('#view'), vctx=view.getContext('2d',{alpha:false});
+const pill=$('#pill'), banner=$('#banner'), msg=$('#msg');
+const cfg=Object.assign({thr:45,hold:60}, JSON.parse(localStorage.getItem('aa_cfg')||'{}'));
+const saveCfg=()=>localStorage.setItem('aa_cfg', JSON.stringify(cfg));
+let key=localStorage.getItem('aa_key')||'';
+let modelId=localStorage.getItem('aa_model')||'';
+let lastDelay=1000, busy=false;
+
+const MODELS=['gun-knife-thesis-iizml/1','weapons_detect-1ghbm/1'];
+let running=false, starting=false, stream=null, track=null, ac=null;
+let dets=[], lastInfer=0, alarmUntil=0, alarmTimer=null, camWatch=null, camBusy=false, camFails=0, lastFrameAt=0;
+let hits=0, errs=0;
+
+function audio(){try{if(!ac)ac=new(window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac;}catch(e){return null;}}
+function siren(){const c=audio();if(!c)return;try{const t0=c.currentTime;
+ for(let i=0;i<2;i++){const o=c.createOscillator(),g=c.createGain(),s=t0+i*.35;
+  o.type='sawtooth';o.frequency.setValueAtTime(780,s);o.frequency.linearRampToValueAtTime(1220,s+.28);
+  g.gain.setValueAtTime(.001,s);g.gain.linearRampToValueAtTime(.22,s+.04);g.gain.exponentialRampToValueAtTime(.001,s+.3);
+  o.connect(g);g.connect(c.destination);o.start(s);o.stop(s+.32);}}catch(e){}}
+
+function startHold(){
+  alarmUntil=Date.now()+Math.max(5,Math.min(300,+cfg.hold||60))*1000;
+  pill.classList.add('red'); pill.textContent='GUN DETECTED';
+  banner.classList.add('on'); banner.textContent=t('held');
+  siren(); if(navigator.vibrate) navigator.vibrate([220,100,220]);
+  clearInterval(alarmTimer);
+  alarmTimer=setInterval(()=>{ if(Date.now()>alarmUntil){clearInterval(alarmTimer);alarmTimer=null;alarmUntil=0;pill.classList.remove('red');pill.textContent='MONITORING';banner.classList.remove('on');}
+   else { banner.textContent=t('held')+' · '+Math.ceil((alarmUntil-Date.now())/1000)+' s'; siren(); } },2000);
+}
+
+function fit(){const d=Math.min(2,window.devicePixelRatio||1);const w=view.clientWidth||1,h=view.clientHeight||1;
+ if(view.width!==Math.round(w*d)||view.height!==Math.round(h*d)){view.width=Math.round(w*d);view.height=Math.round(h*d);}
+ vctx.setTransform(d,0,0,d,0,0);}
+function cover(){const w=view.clientWidth,h=view.clientHeight,vw=video.videoWidth,vh=video.videoHeight;
+ if(!vw||!vh)return null;const s=Math.max(w/vw,h/vh);return {x:(w-vw*s)/2,y:(h-vh*s)/2,w:vw*s,h:vh*s};}
+
+function paint(){
+  fit(); const w=view.clientWidth,h=view.clientHeight;
+  vctx.fillStyle='#05070c'; vctx.fillRect(0,0,w,h);
+  const r=cover();
+  if(r&&video.readyState>=2){try{vctx.drawImage(video,r.x,r.y,r.w,r.h);}catch(e){}}
+  if(dets.length&&r){
+    dets.forEach(d=>{
+      const x=r.x+d.x*r.w, y=r.y+d.y*r.h, bw=d.w*r.w, bh=d.h*r.h;
+      vctx.strokeStyle='#ff2d46'; vctx.lineWidth=3;
+      const c=Math.min(20,bw*.3,bh*.3); vctx.beginPath();
+      vctx.moveTo(x,y+c);vctx.lineTo(x,y);vctx.lineTo(x+c,y);
+      vctx.moveTo(x+bw-c,y);vctx.lineTo(x+bw,y);vctx.lineTo(x+bw,y+c);
+      vctx.moveTo(x+bw,y+bh-c);vctx.lineTo(x+bw,y+bh);vctx.lineTo(x+bw-c,y+bh);
+      vctx.moveTo(x+c,y+bh);vctx.lineTo(x,y+bh);vctx.lineTo(x,y+bh-c);
+      vctx.stroke();
+      const txt=d.label.toUpperCase()+' '+d.score.toFixed(2);
+      vctx.font='700 12px system-ui,sans-serif';
+      const tw=vctx.measureText(txt).width+10, ty=Math.max(0,y-18);
+      vctx.fillStyle='#d7263d'; vctx.fillRect(x,ty,tw,18);
+      vctx.fillStyle='#fff'; vctx.fillText(txt,x+5,ty+13);
+    });
+  }
+  requestAnimationFrame(paint);
+}
+
+async function snapBase64(){
+  const vw=video.videoWidth, vh=video.videoHeight;
+  const w=Math.min(448,vw), h=Math.round(vh*w/vw);
+  const c=document.createElement('canvas'); c.width=w; c.height=h;
+  c.getContext('2d').drawImage(video,0,0,w,h);
+  return c.toDataURL('image/jpeg',0.55).split(',')[1];
+}
+
+async function callModel(id,b64){
+  const url='https://serverless.roboflow.com/'+id+'?api_key='+encodeURIComponent(key);
+  const ctl=new AbortController();
+  const timer=setTimeout(()=>ctl.abort(),7000);
+  try{
+    const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:b64,signal:ctl.signal});
+    if(r.status===401||r.status===403) throw new Error('CLE_INVALIDE');
+    if(r.status===429) throw new Error('QUOTA');
+    if(!r.ok) throw new Error('HTTP '+r.status);
+    return await r.json();
+  }finally{ clearTimeout(timer); }
+}
+
+function errText(m){
+  if(m==='CLE_INVALIDE') return lang==='ru'?'неверный ключ':(lang==='en'?'invalid key':'clé invalide');
+  if(m==='QUOTA') return lang==='ru'?'квота исчерпана':(lang==='en'?'quota reached':'quota atteint');
+  if(m==='AbortError'||m==='aborted') return lang==='ru'?'сервер не отвечает':(lang==='en'?'server timeout':'serveur lent');
+  return m||'réseau';
+}
+async function analyse(){
+  if(!key||!video.videoWidth) return;
+  const b64=await snapBase64();
+  let data=null, lastErr=null;
+  const order=modelId?[modelId]:(MODELS.slice());
+  for(const id of order){
+    try{ data=await callModel(id,b64); if(data){ if(modelId!==id){modelId=id;localStorage.setItem('aa_model',id);} break; } }
+    catch(e){ lastErr=e; if(e.message==='CLE_INVALIDE'||e.message==='QUOTA') break; }
+  }
+  if(!data){
+    errs++;
+    const m=(lastErr&&(lastErr.name==='AbortError'?'aborted':lastErr.message))||'réseau';
+    $('#state').textContent=t('err')+': '+errText(m);
+    if(m==='CLE_INVALIDE'){ key=''; localStorage.removeItem('aa_key'); $('#keySheet').classList.add('open'); }
+    dets=[]; return;
+  }
+  const w0=(data.image&&data.image.width)||1, h0=(data.image&&data.image.height)||1;
+  const thr=(+cfg.thr||45)/100;
+  dets=(data.predictions||[]).filter(p=>p.confidence>=thr).map(p=>{
+    const cls=String(p.class).toLowerCase();
+    const label=(cls.indexOf('knife')>=0||cls.indexOf('couteau')>=0)?t('knife'):t('gun');
+    return {x:(p.x-p.width/2)/w0, y:(p.y-p.height/2)/h0, w:p.width/w0, h:p.height/h0, score:p.confidence, label, raw:cls};
+  }).sort((a,b)=>b.score-a.score);
+  hits++;
+  const best=dets[0]||null;
+  if(best){
+    $('#vConf').textContent=best.score.toFixed(2); $('#vConf').classList.add('red');
+    $('#sConf').textContent=best.label+' '+Math.round(best.score*100)+'%';
+    if(Date.now()>alarmUntil) startHold();
+  }else{
+    $('#vConf').textContent='--'; $('#vConf').classList.remove('red');
+    if(Date.now()>alarmUntil) $('#sConf').textContent=t('none');
+  }
+  $('#state').textContent=t('live');
+  $('#fps').textContent=hits+' analyses'+(errs?(' · '+errs+' erreurs'):'');
+}
+
+async function loop(){
+  if(!running) return;
+  if(busy){ setTimeout(loop,300); return; }
+  busy=true;
+  const t0=Date.now();
+  try{ await analyse(); }catch(e){ $('#state').textContent=t('err')+': '+(e.message||e); }
+  const spent=Date.now()-t0;
+  busy=false;
+  lastDelay = spent>2500 ? 2200 : (spent>1500 ? 1600 : 1000);
+  setTimeout(loop,lastDelay);
+}
+
+async function playVideo(){video.muted=true;video.playsInline=true;
+ try{await video.play();return true;}catch(e){}
+ return await new Promise(res=>{let done=false;const go=()=>{if(done)return;done=true;video.play().then(()=>res(true)).catch(()=>res(false));};
+  if(video.readyState>=2)go();else{video.addEventListener('canplay',go,{once:true});setTimeout(go,1200);}});}
+
+async function openCam(){
+  if(stream){try{stream.getTracks().forEach(x=>x.stop());}catch(e){}stream=null;}
+  video.srcObject=null;
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false});
+  video.srcObject=stream; track=stream.getVideoTracks()[0];
+  if(track) track.onended=()=>{ if(running) restart('fin'); };
+  const ok=await playVideo(); lastFrameAt=Date.now();
+  if(!ok) throw new Error('lecture');
+}
+async function restart(why){
+  if(!running||camBusy) return; camBusy=true;
+  try{ await openCam(); camFails=0; msg.classList.remove('on'); }
+  catch(e){ camFails++; msg.textContent=t('cam')+' ('+camFails+')'; msg.classList.add('on');
+    if(camFails>=6){ stop(); $('#state').textContent=t('err')+': '+t('nosig'); } }
+  finally{ camBusy=false; }
+}
+
+async function start(){
+  if(running) return;
+  if(!key){ $('#keySheet').classList.add('open'); return; }
+  starting=true; $('#btnStart').textContent='…';
+  try{
+    await openCam();
+    running=true; starting=false;
+    $('#btnStart').textContent=t('stop'); $('#btnStart').classList.remove('primary');
+    msg.classList.remove('on');
+    requestAnimationFrame(paint);
+    if(camWatch) clearInterval(camWatch);
+    camWatch=setInterval(()=>{ if(!running||camBusy) return;
+      if(!stream||!stream.active||!video.videoWidth||video.paused) restart('veille'); },3000);
+    loop();
+  }catch(e){
+    starting=false; running=false;
+    msg.textContent=t('nosig')+' — '+((e&&(e.name||e.message))||'');
+    msg.classList.add('on'); $('#state').textContent=t('err');
+    $('#btnStart').textContent=t('start'); $('#btnStart').classList.add('primary');
+  }
+}
+function stop(){
+  running=false; starting=false; alarmUntil=0; dets=[];
+  clearInterval(alarmTimer); alarmTimer=null;
+  if(camWatch){clearInterval(camWatch);camWatch=null;}
+  if(stream){stream.getTracks().forEach(x=>x.stop());stream=null;track=null;}
+  video.srcObject=null;
+  pill.classList.remove('red'); pill.textContent='MONITORING'; banner.classList.remove('on');
+  $('#btnStart').textContent=t('start'); $('#btnStart').classList.add('primary');
+  $('#vConf').textContent='--'; $('#vConf').classList.remove('red'); $('#sConf').textContent=t('none');
+  msg.textContent=t('idle'); msg.classList.add('on');
+  fit(); vctx.fillStyle='#05070c'; vctx.fillRect(0,0,view.clientWidth,view.clientHeight);
+}
+
+function applyLang(){
+  document.documentElement.lang=lang; $('#lang').value=lang;
+  $('#kConf').textContent=t('conf');
+  $('#btnStart').textContent=t(running?'stop':'start');
+  if(!running) $('#sConf').textContent=t('none');
+}
+
+$('#lang').onchange=e=>{lang=e.target.value;localStorage.setItem('aa_lang',lang);applyLang();};
+$('#btnStart').onclick=()=>{audio(); running?stop():start();};
+$('#btnKey').onclick=()=>{ $('#key').value=key; $('#keySheet').classList.add('open'); };
+$('#btnKeyClose').onclick=()=>$('#keySheet').classList.remove('open');
+$('#btnKeySave').onclick=()=>{ key=$('#key').value.trim(); localStorage.setItem('aa_key',key); $('#keySheet').classList.remove('open');
+  if(key){ $('#state').textContent=t('ready'); if(!running) start(); } };
+$('#btnSet').onclick=()=>{ $('#thr').value=cfg.thr||45; $('#hold').value=cfg.hold||60; $('#setSheet').classList.add('open'); };
+$('#btnSetClose').onclick=()=>$('#setSheet').classList.remove('open');
+$('#thr').onchange=e=>{cfg.thr=Math.max(15,Math.min(90,+e.target.value||45)); e.target.value=cfg.thr; saveCfg();};
+$('#hold').onchange=e=>{cfg.hold=Math.max(5,Math.min(300,+e.target.value||60)); e.target.value=cfg.hold; saveCfg();};
+
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden&&running){ video.play().catch(()=>{}); setTimeout(()=>{ if(video.readyState<2) restart('retour'); },700); } });
+window.addEventListener('resize',()=>fit());
+
+applyLang();
+msg.textContent=key?t('idle'):t('need');
+msg.classList.add('on');
+requestAnimationFrame(paint);
+</script>
+</body>
+</html>
