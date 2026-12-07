@@ -1,0 +1,17 @@
+{
+  "name": "Alerte Arme",
+  "short_name": "Alerte",
+  "description": "Détection de couteau et d'arme par caméra, avec cadre, alerte sonore et historique.",
+  "start_url": "https://issatenor2023-ui.github.io/alerte-arme/",
+  "scope": "https://issatenor2023-ui.github.io/alerte-arme/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "lang": "fr",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
