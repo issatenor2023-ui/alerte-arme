@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>Alerte Lame</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#0b1220;color:#e8eef7;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+body{display:flex;flex-direction:column;overflow:hidden}
+header{display:flex;align-items:center;gap:8px;padding:10px 12px;background:#111a2c;border-bottom:1px solid #1e2a42}
+header h1{font-size:15px;margin:0;font-weight:600;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.badge{background:#d7263d;color:#fff;border-radius:20px;padding:2px 9px;font-size:12px;font-weight:700}
+select{padding:7px 6px;border-radius:8px;border:1px solid #26344e;background:#182337;color:#e8eef7;font-size:12px}
+#camWrap{position:relative;flex:1;min-height:0;background:#000;overflow:hidden}
+#video{width:100%;height:100%;object-fit:cover;display:block}
+#overlay{position:absolute;inset:0;pointer-events:none}
+#banner{position:absolute;top:0;left:0;right:0;padding:8px 12px;font-size:12.5px;background:rgba(8,14,26,.82);text-align:center}
+#banner.alert{background:#d7263d;color:#fff;font-weight:700}
+#flash{position:absolute;inset:0;background:#d7263d;opacity:0;pointer-events:none;transition:opacity .12s}
+#flash.on{opacity:.4}
+.controls{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;padding:10px 12px;background:#111a2c}
+button{border:0;border-radius:10px;padding:12px 6px;font-size:13px;font-weight:600;background:#182337;color:#e8eef7;border:1px solid #26344e}
+button.primary{background:#d7263d;border-color:#d7263d;color:#fff}
+.info{display:flex;align-items:center;gap:10px;padding:7px 12px;background:#0e1625;font-size:11.5px;color:#8fa3c0;border-top:1px solid #1e2a42}
+.info b{color:#e8eef7}
+footer{text-align:center;font-size:11px;color:#5f7391;padding:6px 0 10px;background:#0e1625}
+.sheet{position:fixed;inset:0;background:rgba(6,10,18,.72);display:none;align-items:flex-end;z-index:30}
+.sheet.open{display:flex}
+.sheet .inner{width:100%;max-height:88vh;overflow:auto;background:#101a2c;border-radius:16px 16px 0 0;border-top:1px solid #26344e}
+.sheet header{background:#0e1625;border-radius:16px 16px 0 0}
+.sheet .body{padding:14px}
+.sheet label{display:block;font-size:12px;color:#8fa3c0;margin:14px 0 6px}
+.sheet input[type=tel],.sheet input[type=number]{width:100%;padding:11px;border-radius:9px;border:1px solid #26344e;background:#0a1220;color:#e8eef7;font-size:13px}
+.sheet input[type=range]{width:100%}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.hint{font-size:11.5px;color:#8fa3c0;line-height:1.5;margin-top:12px}
+.item{display:flex;gap:10px;align-items:center;padding:9px;border-bottom:1px solid #1b2740}
+.item img{width:64px;height:48px;object-fit:cover;border-radius:7px}
+.item .lbl{font-size:13px;font-weight:600}
+.item .d{font-size:11px;color:#8fa3c0}
+.item .x{margin-left:auto;background:transparent;border:0;color:#8fa3c0;font-size:16px;padding:6px}
+.empty{color:#8fa3c0;font-size:13px;padding:14px 0}
+</style>
+</head>
+<body>
+<header>
+  <span class="badge">SIMPLE</span>
+  <h1 data-i18n="title">Alerte Lame</h1>
+  <select id="lang"><option value="fr">FR</option><option value="en">EN</option><option value="ru">RU</option></select>
+</header>
+
+<div id="camWrap">
+  <video id="video" muted playsinline autoplay></video>
+  <canvas id="overlay"></canvas>
+  <div id="banner">Caméra arrêtée</div>
+  <div id="flash"></div>
+</div>
+
+<div class="controls">
+  <button id="btnStart" class="primary">Démarrer</button>
+  <button id="btnTorch">Torche</button>
+  <button id="btnAlarm">Alerte</button>
+  <button id="btnSet">Réglages</button>
+</div>
+<div class="info"><span id="state">Prêt</span><span style="flex:1"></span><span>Sensibilité <b id="sVal">moyenne</b></span></div>
+<footer>Edit by Idrissdev@2027</footer>
+
+<div class="sheet" id="settings">
+  <div class="inner">
+    <header><h1>Réglages</h1><button id="btnClose">Fermer</button></header>
+    <div class="body">
+      <label>Sensibilité du détecteur</label>
+      <input id="sens" type="range" min="1" max="3" step="1" value="2">
+      <label>Maintien de l'alarme (secondes)</label>
+      <input id="hold" type="number" min="10" max="300" step="10" value="60">
+      <label>Numéro d'alerte</label>
+      <input id="num" type="tel" value="117">
+      <div class="row"><button id="btnExport">Exporter CSV</button><button id="btnClear">Effacer</button></div>
+      <p class="hint">Détecteur local de formes allongées et tranchantes : il repère une lame tenue face à la caméra, sans connexion et sans téléchargement. Il peut se tromper sur un objet fin et brillant (cuillère, téléphone, reflet). Résultat indicatif.</p>
+    </div>
+  </div>
+</div>
+
+<div class="sheet" id="histSheet">
+  <div class="inner">
+    <header><h1>Historique</h1><button id="btnHistClose">Fermer</button></header>
+    <div class="body"><div id="histCount" class="hint"></div><div id="histList"></div></div>
+  </div>
+</div>
+
+<script>
+const I18N={
+ fr:{start:"Démarrer",stop:"Arrêter",torch:"Torche",alarm:"Alerte",idle:"Caméra arrêtée",live:"Surveillance — rien de suspect",alert:"LAME POSSIBLE",held:"ALARME MAINTENUE",ready:"Prêt",hist:"Historique",noalert:"Aucune alerte.",cnt:"{n} alerte(s)",sens:["faible","moyenne","élevée"],call:"Appeler {n} ?"},
+ en:{start:"Start",stop:"Stop",torch:"Torch",alarm:"Alert",idle:"Camera stopped",live:"Monitoring — nothing suspicious",alert:"POSSIBLE BLADE",held:"ALARM HELD",ready:"Ready",hist:"History",noalert:"No alerts.",cnt:"{n} alert(s)",sens:["low","medium","high"],call:"Call {n}?"},
+ ru:{start:"Старт",stop:"Стоп",torch:"Фонарь",alarm:"Тревога",idle:"Камера выключена",live:"Наблюдение — подозрительного нет",alert:"ВОЗМОЖНО ЛЕЗВИЕ",held:"ТРЕВОГА УДЕРЖИВАЕТСЯ",ready:"Готово",hist:"История",noalert:"Записей нет.",cnt:"{n} записей",sens:["низкая","средняя","высокая"],call:"Позвонить {n}?"}
+};
+let lang=localStorage.getItem('lame_lang')||'fr'; if(!I18N[lang]) lang='fr';
+const t=(k,v)=>{let s=(I18N[lang]&&I18N[lang][k])||I18N.fr[k]||k; if(v) Object.keys(v).forEach(x=>s=s.replace('{'+x+'}',v[x])); return s;};
+const $=s=>document.querySelector(s);
+const video=$('#video'), canvas=$('#overlay'), banner=$('#banner'), flash=$('#flash'), stateEl=$('#state');
+const cfg=Object.assign({sens:2,hold:60,num:'117'}, JSON.parse(localStorage.getItem('lame_cfg')||'{}'));
+const saveCfg=()=>localStorage.setItem('lame_cfg', JSON.stringify(cfg));
+
+const DB='lame_db', ST='alertes';
+let db=null, alerts=[], running=false, starting=false, stream=null, track=null, torchOn=false;
+let alarmUntil=0, alarmTimer=null, frozen=null, ac=null, lastHit=0, busy=false;
+
+function openDB(){return new Promise((res,rej)=>{const r=indexedDB.open(DB,1);
+ r.onupgradeneeded=()=>{const d=r.result; if(!d.objectStoreNames.contains(ST)) d.createObjectStore(ST,{keyPath:'id',autoIncrement:true});};
+ r.onsuccess=()=>{db=r.result;res();}; r.onerror=()=>rej(r.error);});}
+const st=m=>db.transaction(ST,m).objectStore(ST);
+const addA=a=>new Promise((res,rej)=>{const q=st('readwrite').add(a);q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error);});
+const delA=id=>new Promise(res=>{const q=st('readwrite').delete(id);q.onsuccess=()=>res();q.onerror=()=>res();});
+function allA(){return new Promise(res=>{const out=[];const q=st('readonly').openCursor();q.onsuccess=e=>{const c=e.target.result;if(c){out.push(c.value);c.continue();}else{out.sort((a,b)=>b.ts-a.ts);res(out);}};q.onerror=()=>res([]);});}
+
+const stamp=ts=>{const d=new Date(ts);const loc=lang==='ru'?'ru-RU':(lang==='en'?'en-GB':'fr-FR');return d.toLocaleDateString(loc)+' · '+d.toLocaleTimeString(loc);};
+function renderHist(){
+  $('#histCount').textContent=t('cnt',{n:alerts.length});
+  $('#histList').innerHTML = alerts.length ? alerts.map(a=>'<div class="item" data-id="'+a.id+'">'+(a.thumb?'<img src="'+a.thumb+'">':'')+'<div><div class="lbl">'+t('alert')+' · '+a.score+'%</div><div class="d">'+stamp(a.ts)+'</div></div><button class="x">✕</button></div>').join('') : '<div class="empty">'+t('noalert')+'</div>';
+}
+$('#histList').addEventListener('click',async e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  const id=Number(e.target.closest('.item').dataset.id);
+  await delA(id); alerts=alerts.filter(a=>a.id!==id); renderHist();
+});
+function applyLang(){
+  document.documentElement.lang=lang;
+  document.querySelectorAll('[data-i18n]').forEach(el=>el.textContent=t(el.dataset.i18n));
+  $('#lang').value=lang; $('#sVal').textContent=t('sens')[ (cfg.sens||2)-1 ];
+  $('#btnStart').textContent=t(running?'stop':'start');
+  if(!running) banner.textContent=t('idle');
+  renderHist();
+}
+$('#lang').onchange=e=>{lang=e.target.value;localStorage.setItem('lame_lang',lang);applyLang();};
+
+function audioCtx(){try{if(!ac)ac=new (window.AudioContext||window.webkitAudioContext)();if(ac.state==='suspended')ac.resume();return ac;}catch(e){return null;}}
+function siren(){const c=audioCtx();if(!c)return;try{const t0=c.currentTime;
+ for(let i=0;i<2;i++){const o=c.createOscillator(),g=c.createGain(),s=t0+i*.35;
+  o.type='sawtooth';o.frequency.setValueAtTime(760,s);o.frequency.linearRampToValueAtTime(1180,s+.28);
+  g.gain.setValueAtTime(.001,s);g.gain.linearRampToValueAtTime(.22,s+.04);g.gain.exponentialRampToValueAtTime(.001,s+.3);
+  o.connect(g);g.connect(c.destination);o.start(s);o.stop(s+.32);}}catch(e){}}
+function tickAlarm(){
+  const left=Math.ceil((alarmUntil-Date.now())/1000);
+  if(left<=0){clearInterval(alarmTimer);alarmTimer=null;alarmUntil=0;frozen=null;banner.classList.remove('alert');banner.textContent=t('live');return;}
+  siren(); if(navigator.vibrate) navigator.vibrate([220,100,220]);
+  flash.classList.add('on'); setTimeout(()=>flash.classList.remove('on'),320);
+  banner.textContent=t('held')+' · '+left+' s';
+}
+function startHold(score){
+  alarmUntil=Date.now()+Math.max(10,Math.min(300,+cfg.hold||60))*1000;
+  banner.textContent=t('alert')+' '+score+'%';
+  banner.classList.add('alert'); tickAlarm();
+  clearInterval(alarmTimer); alarmTimer=setInterval(tickAlarm,2500);
+}
+function thumb(){try{const c=document.createElement('canvas');const w=240,h=Math.round(240*(video.videoHeight||3)/(video.videoWidth||4));
+ c.width=w;c.height=h;c.getContext('2d').drawImage(video,0,0,w,h);return c.toDataURL('image/jpeg',.5);}catch(e){return null;}}
+
+async function logAlert(score){
+  const now=Date.now();
+  if(now-lastHit<30000) return;
+  lastHit=now;
+  const a={ts:now,score:Math.round(score),thumb:thumb()};
+  try{ a.id=await addA(a); alerts.unshift(a); renderHist(); }catch(e){}
+}
+
+function place(){
+  const vw=video.videoWidth||16, vh=video.videoHeight||9, dw=video.clientWidth, dh=video.clientHeight;
+  const scale=Math.max(dw/vw, dh/vh);
+  return {vw,vh,scale,offX:(dw-vw*scale)/2,offY:(dh-vh*scale)/2};
+}
+const W=320, H=240;
+const work=document.createElement('canvas'); work.width=W; work.height=H;
+const wctx=work.getContext('2d',{willReadFrequently:true});
+
+/* --- détecteur simple : contours + formes allongées --- */
+const LUT=new Uint8Array(256);
+function analyze(){
+  wctx.drawImage(video,0,0,W,H);
+  const img=wctx.getImageData(0,0,W,H).data;
+  const gray=new Uint8ClampedArray(W*H);
+  for(let i=0,p=0;i<img.length;i+=4,p++) gray[p]=(img[i]*77+img[i+1]*150+img[i+2]*29)>>8;
+  const mag=new Uint16Array(W*H);
+  let sum=0,sum2=0,n=0;
+  for(let y=1;y<H-1;y++){
+    for(let x=1;x<W-1;x++){
+      const i=y*W+x;
+      const gx=(gray[i-W+1]+2*gray[i+1]+gray[i+W+1])-(gray[i-W-1]+2*gray[i-1]+gray[i+W-1]);
+      const gy=(gray[i+W-1]+2*gray[i+W]+gray[i+W+1])-(gray[i-W-1]+2*gray[i-W]+gray[i-W+1]);
+      const v=Math.abs(gx)+Math.abs(gy);
+      mag[i]=v; sum+=v; sum2+=v*v; n++;
+    }
+  }
+  const mean=sum/n, sd=Math.sqrt(Math.max(0,sum2/n-mean*mean));
+  const factors=[1.6,1.25,0.95];
+  const thr=Math.max(28, mean + factors[(cfg.sens||2)-1]*sd);
+  const mask=new Uint8Array(W*H);
+  for(let i=0;i<W*H;i++) mask[i]=mag[i]>thr?1:0;
+
+  const seen=new Uint8Array(W*H);
+  let best=null;
+  const stack=new Int32Array(W*H);
+  for(let i=0;i<W*H;i++){
+    if(!mask[i]||seen[i]) continue;
+    let sp=0; stack[sp++]=i; seen[i]=1;
+    let minx=W,miny=H,maxx=0,maxy=0,area=0;
+    while(sp){
+      const p=stack[--sp]; const x=p%W, y=(p-x)/W;
+      area++;
+      if(x<minx)minx=x; if(x>maxx)maxx=x; if(y<miny)miny=y; if(y>maxy)maxy=y;
+      for(let dy=-1;dy<=1;dy++){ for(let dx=-1;dx<=1;dx++){
+        const nx=x+dx, ny=y+dy;
+        if(nx<0||ny<0||nx>=W||ny>=H) continue;
+        const q=ny*W+nx;
+        if(mask[q]&&!seen[q]){ seen[q]=1; stack[sp++]=q; }
+      }}
+    }
+    const bw=maxx-minx+1, bh=maxy-miny+1;
+    if(area<110||bw<14||bh<10) continue;
+    const density=area/(bw*bh);
+    if(density<0.12||density>0.82) continue;
+    const long=Math.max(bw,bh), short=Math.min(bw,bh);
+    const elong=long/short;
+    if(elong<2.4) continue;
+    if(short>W*0.45) continue;
+    const score=Math.min(92, 38 + 14*Math.min(3,(elong-2.4)) + 40*density + 8*(area/(W*H)*20));
+    if(!best||score>best.score) best={score, n:[minx/W,miny/H,bw/W,bh/H]};
+  }
+  return best;
+}
+
+function draw(box){
+  const dpr=window.devicePixelRatio||1;
+  canvas.width=canvas.clientWidth*dpr; canvas.height=canvas.clientHeight*dpr;
+  const ctx=canvas.getContext('2d'); ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,canvas.clientWidth,canvas.clientHeight);
+  if(!box) return;
+  const m=place();
+  const x=box.n[0]*m.vw*m.scale+m.offX, y=box.n[1]*m.vh*m.scale+m.offY;
+  const w=box.n[2]*m.vw*m.scale, h=box.n[3]*m.vh*m.scale;
+  ctx.lineWidth=3; ctx.strokeStyle='#ff3b52'; ctx.strokeRect(x,y,w,h);
+  const txt=t('alert')+' '+Math.round(box.score)+'%';
+  ctx.font='600 13px system-ui, sans-serif';
+  const tw=ctx.measureText(txt).width+12, ty=Math.max(0,y-22);
+  ctx.fillStyle='rgba(215,38,61,.92)'; ctx.fillRect(x,ty,tw,22);
+  ctx.fillStyle='#fff'; ctx.fillText(txt,x+6,ty+15);
+}
+
+let lastTick=0;
+async function loop(){
+  if(!running) return;
+  lastTick=Date.now();
+  if(!busy && video.videoWidth){
+    busy=true;
+    try{
+      const hit=analyze();
+      if(hit){
+        frozen=hit;
+        draw(hit);
+        if(Date.now()>alarmUntil){
+          startHold(hit.score);
+          logAlert(hit.score);
+        } else {
+          alarmUntil=Math.max(alarmUntil, Date.now()+4000);
+        }
+      } else {
+        draw(Date.now()<alarmUntil&&frozen?frozen:null);
+      }
+      stateEl.textContent=t('live');
+    }catch(e){ stateEl.textContent='erreur'; }
+    busy=false;
+  }
+  setTimeout(loop,350);
+}
+setInterval(()=>{ if(running && Date.now()-lastTick>2500){ busy=false; loop(); } },3000);
+
+async function playVideo(){
+  video.muted=true; video.playsInline=true;
+  try{ await video.play(); return true; }catch(e){ if(!e||e.name!=='AbortError') console.warn('play',e&&e.name); }
+  return await new Promise(res=>{ let done=false; const go=()=>{ if(done)return; done=true; video.play().then(()=>res(true)).catch(()=>res(false)); };
+    if(video.readyState>=2) go(); else { video.addEventListener('loadedmetadata',go,{once:true}); video.addEventListener('canplay',go,{once:true}); setTimeout(go,1500); } });
+}
+async function start(){
+  if(running) return;
+  if(starting){ stop(); return; }
+  starting=true; $('#btnStart').textContent='…';
+  try{
+    if(stream){ stream.getTracks().forEach(x=>x.stop()); stream=null; }
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:1280},height:{ideal:720}},audio:false});
+    video.srcObject=stream; await playVideo();
+    track=stream.getVideoTracks()[0];
+    running=true; starting=false;
+    $('#btnStart').textContent=t('stop'); $('#btnStart').classList.remove('primary');
+    banner.textContent=t('live'); loop();
+  }catch(e){
+    starting=false; banner.textContent='Caméra : '+((e&&(e.message||e.name))||e);
+    $('#btnStart').textContent=t('start'); $('#btnStart').classList.add('primary');
+    if(stream){ stream.getTracks().forEach(x=>x.stop()); stream=null; }
+  }
+}
+function stop(){
+  running=false; starting=false; alarmUntil=0; frozen=null;
+  clearInterval(alarmTimer); alarmTimer=null;
+  if(stream){ stream.getTracks().forEach(x=>x.stop()); stream=null; track=null; }
+  banner.classList.remove('alert'); banner.textContent=t('idle');
+  try{const c=canvas.getContext('2d');c.clearRect(0,0,canvas.width,canvas.height);}catch(e){}
+  $('#btnStart').textContent=t('start'); $('#btnStart').classList.add('primary');
+}
+$('#btnStart').onclick=()=>{audioCtx(); running?stop():start();};
+$('#btnTorch').onclick=async()=>{ if(!track) return;
+  try{const caps=track.getCapabilities?track.getCapabilities():{}; if(!caps.torch) return;
+   torchOn=!torchOn; await track.applyConstraints({advanced:[{torch:torchOn}]});}catch(e){} };
+$('#btnAlarm').onclick=()=>{const n=cfg.num||'117'; if(confirm(t('call',{n}))) location.href='tel:'+n;};
+$('#btnSet').onclick=()=>{ $('#sens').value=cfg.sens||2; $('#hold').value=cfg.hold||60; $('#num').value=cfg.num||'117'; $('#settings').classList.add('open'); };
+$('#btnClose').onclick=()=>$('#settings').classList.remove('open');
+$('#sens').oninput=e=>{cfg.sens=+e.target.value; saveCfg(); $('#sVal').textContent=t('sens')[cfg.sens-1];};
+$('#hold').onchange=e=>{cfg.hold=Math.max(10,Math.min(300,+e.target.value||60)); e.target.value=cfg.hold; saveCfg();};
+$('#num').onchange=e=>{cfg.num=e.target.value.trim()||'117'; saveCfg();};
+$('#btnExport').onclick=()=>{
+  const rows=[['Objet','Date','Heure','ISO','Confiance'].join(';')];
+  alerts.slice().sort((a,b)=>a.ts-b.ts).forEach(a=>{const d=new Date(a.ts);
+    rows.push(['lame possible',d.toLocaleDateString('fr-FR'),d.toLocaleTimeString('fr-FR'),d.toISOString(),a.score].join(';'));});
+  const blob=new Blob(['\uFEFF'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'});
+  const link=document.createElement('a'); link.href=URL.createObjectURL(blob);
+  link.download='alertes_lame_'+new Date().toISOString().slice(0,10)+'.csv'; link.click();
+};
+$('#btnClear').onclick=async()=>{ if(!confirm('Effacer ?')) return;
+  for(const a of alerts){ await delA(a.id); } alerts=[]; renderHist(); };
+$('#btnHistClose').onclick=()=>$('#histSheet').classList.remove('open');
+
+(async()=>{
+  try{ await openDB(); alerts=await allA(); }catch(e){}
+  applyLang();
+})();
+</script>
+</body>
+</html>
